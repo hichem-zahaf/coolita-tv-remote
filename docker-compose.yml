@@ -1,0 +1,10 @@
+services:
+  tv-remote:
+    build: .
+    container_name: coolita-tv-remote
+    network_mode: host
+    environment:
+      - TV_IP=192.168.100.158
+    restart: unless-stopped
+    volumes:
+      - ./static:/app/static:ro

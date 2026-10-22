@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Coolita TV Remote</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="remote">
+  <!-- Status -->
+  <div class="status-bar">
+    <span id="status-dot" class="dot disconnected"></span>
+    <span id="status-text">Connecting...</span>
+    <span id="port-info" class="port-info"></span>
+  </div>
+
+  <!-- Quick actions -->
+  <div class="section">
+    <div class="section-label">Quick</div>
+    <div class="row">
+      <button class="btn btn-round" data-key="home">HOME</button>
+      <button class="btn btn-round" data-key="back">BACK</button>
+      <button class="btn btn-round" data-key="menu">MENU</button>
+    </div>
+  </div>
+
+  <!-- Apps -->
+  <div class="section">
+    <div class="section-label">Apps</div>
+    <div class="row apps-row">
+      <button class="btn btn-app" data-app="youtube">
+        <svg class="app-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+        </svg>
+        <span>YouTube</span>
+      </button>
+      <button class="btn btn-app" data-app="ytkids">
+        <svg class="app-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+        </svg>
+        <span>YT Kids</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- D-pad -->
+  <div class="section dpad-section">
+    <div class="section-label">Navigate</div>
+    <div class="dpad-cross">
+      <button class="btn btn-dpad" data-key="up">&#9650;</button>
+      <div class="dpad-row">
+        <button class="btn btn-dpad" data-key="left">&#9664;</button>
+        <button class="btn btn-ok" data-key="ok">OK</button>
+        <button class="btn btn-dpad" data-key="right">&#9654;</button>
+      </div>
+      <button class="btn btn-dpad" data-key="down">&#9660;</button>
+    </div>
+  </div>
+
+  <!-- Volume & Media -->
+  <div class="section">
+    <div class="section-label">Volume</div>
+    <div class="row">
+      <button class="btn btn-wide" data-key="volume_down">VOL &minus;</button>
+      <button class="btn btn-wide" data-key="volume_up">VOL +</button>
+    </div>
+    <div class="section-label">Media</div>
+    <div class="row">
+      <button class="btn btn-wide" data-key="media_prev">&#9664;&#9664;</button>
+      <button class="btn btn-wide" data-key="media_play">&#9654;</button>
+      <button class="btn btn-wide" data-key="media_pause">&#10074;&#10074;</button>
+      <button class="btn btn-wide" data-key="media_next">&#9654;&#9654;</button>
+    </div>
+  </div>
+
+  <!-- Voice -->
+  <div class="section">
+    <div class="section-label">Voice</div>
+    <div class="voice-section">
+      <input type="text" id="voice-input" placeholder="Voice command..." />
+      <button id="voice-send" class="btn btn-send">Send</button>
+    </div>
+  </div>
+
+  <!-- Keyboard -->
+  <div class="section">
+    <div class="keyboard-toggle" id="kb-toggle">KEYBOARD</div>
+    <div id="keyboard" class="keyboard hidden">
+      <div class="kb-row">
+        <button class="kb-key" data-keycode="7">1</button>
+        <button class="kb-key" data-keycode="8">2</button>
+        <button class="kb-key" data-keycode="9">3</button>
+        <button class="kb-key" data-keycode="10">4</button>
+        <button class="kb-key" data-keycode="11">5</button>
+        <button class="kb-key" data-keycode="12">6</button>
+        <button class="kb-key" data-keycode="13">7</button>
+        <button class="kb-key" data-keycode="14">8</button>
+        <button class="kb-key" data-keycode="15">9</button>
+        <button class="kb-key" data-keycode="16">0</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key" data-keycode="29">Q</button>
+        <button class="kb-key" data-keycode="50">W</button>
+        <button class="kb-key" data-keycode="33">E</button>
+        <button class="kb-key" data-keycode="46">R</button>
+        <button class="kb-key" data-keycode="48">T</button>
+        <button class="kb-key" data-keycode="37">Y</button>
+        <button class="kb-key" data-keycode="34">U</button>
+        <button class="kb-key" data-keycode="35">I</button>
+        <button class="kb-key" data-keycode="36">O</button>
+        <button class="kb-key" data-keycode="43">P</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key" data-keycode="31">A</button>
+        <button class="kb-key" data-keycode="47">S</button>
+        <button class="kb-key" data-keycode="32">D</button>
+        <button class="kb-key" data-keycode="30">F</button>
+        <button class="kb-key" data-keycode="38">G</button>
+        <button class="kb-key" data-keycode="39">H</button>
+        <button class="kb-key" data-keycode="40">J</button>
+        <button class="kb-key" data-keycode="41">K</button>
+        <button class="kb-key" data-keycode="42">L</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key" data-keycode="54">Z</button>
+        <button class="kb-key" data-keycode="52">X</button>
+        <button class="kb-key" data-keycode="31">C</button>
+        <button class="kb-key" data-keycode="51">V</button>
+        <button class="kb-key" data-keycode="36">B</button>
+        <button class="kb-key" data-keycode="44">N</button>
+        <button class="kb-key" data-keycode="45">M</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key kb-wide" data-keycode="62">SPACE</button>
+        <button class="kb-key" data-keycode="67">DEL</button>
+        <button class="kb-key" data-keycode="66">ENTER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard shortcuts hint -->
+  <div class="kb-hint">
+    ⌨ Arrow keys=Navigate · Enter=OK · Space=Home · +/-=Volume · Esc=Menu · Backspace=Back
+  </div>
+
+  <!-- Log -->
+  <div class="section log-section">
+    <div id="log" class="log"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
