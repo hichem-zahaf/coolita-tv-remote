@@ -64,11 +64,20 @@ Open http://localhost:8100 in your browser.
 
 ```bash
 cp .env.example .env
-# edit .env
-docker compose up -d --build
+# edit .env and set TV_IP to your TV's address
+
+make start        # build on first run and start in the background
+make logs-follow  # optional: watch the logs
+make stop         # stop; 'make start' again to resume
 ```
 
 > Host networking is required for mDNS discovery to work inside the container.
+
+The container uses `restart: unless-stopped`, so once started it comes back
+automatically after a reboot (as long as the Docker daemon is enabled at boot).
+Run `make autostart` once to make sure it is. Use `make stop` rather than
+`make down` when you want it to stay stopped after a reboot.
+Run `make help` for the full list of shortcuts.
 
 ## Configuration
 

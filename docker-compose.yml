@@ -3,8 +3,9 @@ services:
     build: .
     container_name: coolita-tv-remote
     network_mode: host
-    environment:
-      - TV_IP=192.168.100.158
+    # Bring the container back automatically after a reboot or Docker restart.
+    # `make stop` keeps this behaviour; `make down` removes the container instead.
     restart: unless-stopped
-    volumes:
-      - ./static:/app/static:ro
+    environment:
+      - TV_IP=${TV_IP:-192.168.100.158}
+      - DEVICE_NAME=${DEVICE_NAME:-Smart_B0B1}
