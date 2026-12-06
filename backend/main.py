@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,14 +17,56 @@ from coolink import KEY_CODES, CoolinkClient
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("tvremote")
 
-TV_IP = os.getenv("TV_IP", "192.168.100.158")
+# Optional hint. When empty, the TV is discovered on the local network, which
+# is required when both sit behind DHCP.
+TV_IP = os.getenv("TV_IP", "").strip()
+
+CALLSIGNS = {
+    "youtube": "Cobalt",
+    "ytkids": "YTKids",
+    "amazon": "Amazon",
+}
 
 client = CoolinkClient()
 frontend_connections: list[WebSocket] = []
 
 
+def current_tv_ip() -> str | None:
+    """IP of the connected/discovered TV, falling back to the env hint."""
+    return client.ip or TV_IP or None
+
+
+def tv_jsonrpc(method: str, callsign: str) -> dict:
+    """Call the TV's HTTP JSON-RPC endpoint (blocking; use to_thread)."""
+    ip = current_tv_ip()
+    if not ip:
+        raise ConnectionError("TV not discovered yet")
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": method,
+        "params": {"callsign": callsign},
+    }
+    req = urllib.request.Request(
+        f"http://{ip}/jsonrpc",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read())
+
+
+async def safe_send(ws: WebSocket, payload: dict):
+    try:
+        await ws.send_text(json.dumps(payload))
+    except Exception:
+        pass
+
+
 async def broadcast_status(connected: bool, port):
-    msg = json.dumps({"type": "status", "connected": connected, "port": port})
+    msg = json.dumps(
+        {"type": "status", "connected": connected, "port": port, "tv_ip": current_tv_ip()}
+    )
     for ws in list(frontend_connections):
         try:
             await ws.send_text(msg)
@@ -60,7 +103,7 @@ async def favicon():
 
 @app.get("/api/status")
 async def status():
-    return {"connected": client.connected, "port": client.port, "tv_ip": TV_IP}
+    return {"connected": client.connected, "port": client.port, "tv_ip": current_tv_ip()}
 
 
 @app.post("/api/key/{key_name}")
@@ -74,7 +117,6 @@ async def press_key(key_name: str):
     else:
         return JSONResponse({"error": f"Unknown key: {key_name}"}, status_code=400)
     try:
-        await client.ensure_connected()
         result = await client.send_key(code)
         return result
     except Exception as e:
@@ -87,7 +129,6 @@ async def voice_command(body: dict):
     if not text:
         return JSONResponse({"error": "Missing text"}, status_code=400)
     try:
-        await client.ensure_connected()
         result = await client.send_voice(text)
         return result
     except Exception as e:
@@ -96,52 +137,22 @@ async def voice_command(body: dict):
 
 @app.post("/api/app/{app_name}")
 async def launch_app(app_name: str):
-    import json as _json
-    import urllib.request
-    TV_IP = os.getenv("TV_IP", "192.168.100.158")
-    callsign_map = {
-        "youtube": "Cobalt",
-        "ytkids": "YTKids",
-        "amazon": "Amazon",
-    }
-    cs = callsign_map.get(app_name.lower())
+    cs = CALLSIGNS.get(app_name.lower())
     if not cs:
         return JSONResponse({"error": f"Unknown app: {app_name}"}, status_code=400)
-    payload = {"jsonrpc": "2.0", "id": 1, "method": "Controller.1.activate", "params": {"callsign": cs}}
-    req = urllib.request.Request(
-        f"http://{TV_IP}/jsonrpc",
-        data=_json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
-    )
     try:
-        r = urllib.request.urlopen(req, timeout=10)
-        return _json.loads(r.read())
+        return await asyncio.to_thread(tv_jsonrpc, "Controller.1.activate", cs)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.post("/api/app/{app_name}/close")
 async def close_app(app_name: str):
-    import json as _json
-    import urllib.request
-    TV_IP = os.getenv("TV_IP", "192.168.100.158")
-    callsign_map = {
-        "youtube": "Cobalt",
-        "ytkids": "YTKids",
-        "amazon": "Amazon",
-    }
-    cs = callsign_map.get(app_name.lower())
+    cs = CALLSIGNS.get(app_name.lower())
     if not cs:
         return JSONResponse({"error": f"Unknown app: {app_name}"}, status_code=400)
-    payload = {"jsonrpc": "2.0", "id": 1, "method": "Controller.1.deactivate", "params": {"callsign": cs}}
-    req = urllib.request.Request(
-        f"http://{TV_IP}/jsonrpc",
-        data=_json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
-    )
     try:
-        r = urllib.request.urlopen(req, timeout=10)
-        return _json.loads(r.read())
+        return await asyncio.to_thread(tv_jsonrpc, "Controller.1.deactivate", cs)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
 
@@ -151,7 +162,12 @@ async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
     frontend_connections.append(ws)
     # Send current status
-    await ws.send_text(json.dumps({"type": "status", "connected": client.connected, "port": client.port}))
+    await safe_send(ws, {
+        "type": "status",
+        "connected": client.connected,
+        "port": client.port,
+        "tv_ip": current_tv_ip(),
+    })
     try:
         while True:
             data = await ws.receive_text()
@@ -163,36 +179,29 @@ async def websocket_endpoint(ws: WebSocket):
                     code = int(key)
                 if code is not None:
                     try:
-                        await client.ensure_connected()
                         result = await client.send_key(code)
-                        await ws.send_text(json.dumps({"type": "result", "key": key, "result": result}))
+                        await safe_send(ws, {"type": "result", "key": key, "result": result})
                     except Exception as e:
-                        await ws.send_text(json.dumps({"type": "error", "message": str(e)}))
+                        await safe_send(ws, {"type": "error", "message": str(e)})
             elif msg.get("type") == "voice":
                 text = msg.get("text", "")
                 if text:
                     try:
-                        await client.ensure_connected()
                         result = await client.send_voice(text)
-                        await ws.send_text(json.dumps({"type": "result", "voice": text, "result": result}))
+                        await safe_send(ws, {"type": "result", "voice": text, "result": result})
                     except Exception as e:
-                        await ws.send_text(json.dumps({"type": "error", "message": str(e)}))
+                        await safe_send(ws, {"type": "error", "message": str(e)})
             elif msg.get("type") == "app":
                 app = msg.get("app", "")
-                if app:
+                cs = CALLSIGNS.get(app.lower())
+                if cs:
                     try:
-                        import urllib.request as _ur
-                        TV_IP = os.getenv("TV_IP", "192.168.100.158")
-                        callsign_map = {"youtube": "Cobalt", "ytkids": "YTKids", "amazon": "Amazon"}
-                        cs = callsign_map.get(app.lower())
-                        if cs:
-                            payload = {"jsonrpc": "2.0", "id": 1, "method": "Controller.1.activate", "params": {"callsign": cs}}
-                            req = _ur.Request(f"http://{TV_IP}/jsonrpc", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-                            r = _ur.urlopen(req, timeout=10)
-                            result = json.loads(r.read())
-                            await ws.send_text(json.dumps({"type": "result", "app": app, "result": result}))
+                        result = await asyncio.to_thread(
+                            tv_jsonrpc, "Controller.1.activate", cs
+                        )
+                        await safe_send(ws, {"type": "result", "app": app, "result": result})
                     except Exception as e:
-                        await ws.send_text(json.dumps({"type": "error", "message": str(e)}))
+                        await safe_send(ws, {"type": "error", "message": str(e)})
     except WebSocketDisconnect:
         pass
     finally:

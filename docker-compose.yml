@@ -7,5 +7,6 @@ services:
     # `make stop` keeps this behaviour; `make down` removes the container instead.
     restart: unless-stopped
     environment:
-      - TV_IP=${TV_IP:-192.168.100.158}
+      # Leave empty to discover the TV on the LAN (recommended with DHCP).
+      - TV_IP=${TV_IP:-}
       - DEVICE_NAME=${DEVICE_NAME:-Smart_B0B1}

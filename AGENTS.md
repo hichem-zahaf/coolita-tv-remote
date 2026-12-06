@@ -53,11 +53,11 @@ The `Makefile` is the supported entry point: `make help` lists targets, `make st
 
 ## Wiring and gotchas
 
-- Browser traffic goes to FastAPI's `/ws`; FastAPI talks to the TV through `CoolinkClient` in `backend/coolink.py` using a protobuf-framed WebSocket. The port comes from mDNS `_coolink._tcp.local.` (`bindPorts` TXT decoded by `decode_bind_ports`), with fallbacks to ports 36233/65432.
+- Browser traffic goes to FastAPI's `/ws`; FastAPI talks to the TV through `CoolinkClient` in `backend/coolink.py` using a protobuf-framed WebSocket. The TV is located by `CoolinkClient.discover()`: verify an optional `TV_IP` hint, then mDNS `_coolink._tcp.local.` (`bindPorts` TXT decoded by `decode_bind_ports`), then a TCP sweep of the default-route subnets for ports 36233/65432. The sweep is what makes a wired PC work with a Wi-Fi TV when mDNS multicast is filtered.
 - The backend starts fine without a TV and retries discovery/connection in the background.
-- App launch/close bypasses Coolink: handlers POST JSON-RPC to `http://TV_IP/jsonrpc` (`Controller.1.activate` / `deactivate`). The callsign map is duplicated across three handlers; only `youtube`, `ytkids`, and `amazon` are supported.
+- App launch/close bypasses Coolink: handlers POST JSON-RPC to `http://<discovered TV IP>/jsonrpc` (`Controller.1.activate` / `deactivate`). The callsign map is shared as `CALLSIGNS` in `backend/main.py`; only `youtube`, `ytkids`, and `amazon` are supported.
 - Key names are defined in `KEY_CODES` in `backend/coolink.py`. The frontend duplicates the map plus keyboard shortcuts in `frontend/src/App.jsx`; update both when adding keys.
-- `TV_IP` (default `192.168.100.158`) and `DEVICE_NAME` (default `Smart_B0B1`) are plain environment variables. The app never loads `.env`; export them, or run `uvicorn main:app --env-file ../.env` from `backend/`. `docker-compose.yml` reads both via `${VAR:-default}`, and Compose loads a root `.env` automatically, so `.env` overrides the defaults for Docker but not for a direct `uvicorn` run.
+- `TV_IP` (empty by default; optional pin) and `DEVICE_NAME` (default `Smart_B0B1`) are plain environment variables. The app never loads `.env`; export them, or run `uvicorn main:app --env-file ../.env` from `backend/`. `docker-compose.yml` passes both through (`TV_IP` empty means auto-discovery), and Compose loads a root `.env` automatically, so `.env` overrides the defaults for Docker but not for a direct `uvicorn` run.
 - Dependencies are pinned in three files (`pyproject.toml`, `requirements.txt`, `backend/requirements.txt`); Docker installs only `backend/requirements.txt`.
 - `pytest` imports the root `coolink.py`, so it does **not** exercise `backend/`. Use `python -m py_compile backend/main.py` or a real run to verify backend edits.
 

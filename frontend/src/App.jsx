@@ -47,6 +47,7 @@ const NUMBER_KEYS = [
 export default function App() {
   const [connected, setConnected] = useState(false)
   const [port, setPort] = useState(null)
+  const [tvIp, setTvIp] = useState(null)
   const [log, setLog] = useState([])
   const [voiceText, setVoiceText] = useState('')
   const [showDebug, setShowDebug] = useState(true)
@@ -88,6 +89,7 @@ export default function App() {
         if (msg.type === 'status') {
           setConnected(msg.connected)
           setPort(msg.port)
+          setTvIp(msg.tv_ip || null)
         } else if (msg.type === 'result') {
           const key = msg.key || msg.voice || msg.app || ''
           const code = msg.result?.code ?? '?'
@@ -181,7 +183,7 @@ export default function App() {
         <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-2 sm:gap-3 text-xs sm:text-sm">
           <span className={`w-2 h-2 shrink-0 rounded-full ${connected ? 'bg-green-500' : 'bg-red-500'}`} />
           <span className="text-gray-600 whitespace-nowrap">{connected ? `Connected (port ${port})` : 'Disconnected'}</span>
-          <span className="hidden sm:inline text-gray-400 text-xs">192.168.100.158</span>
+          <span className="hidden sm:inline text-gray-400 text-xs">{tvIp ?? 'searching…'}</span>
           <button
             type="button"
             aria-pressed={showShortcuts}

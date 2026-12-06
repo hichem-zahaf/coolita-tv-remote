@@ -1,9 +1,10 @@
 # Coolita TV Remote
 
 A self-hosted web remote control for **Coolita / Skyworth** smart TVs.
-It talks to the TV over the proprietary **Coolink** protocol (discovered via
-mDNS) and exposes a clean mobile-friendly web UI plus a small REST/WebSocket
-API, so you can drive the TV from any device on your network.
+It talks to the TV over the proprietary **Coolink** protocol and exposes a
+clean mobile-friendly web UI plus a small REST/WebSocket API, so you can drive
+the TV from any device on your network. It works the same whether the PC is
+wired and the TV is on Wi-Fi, as long as both are on the same LAN.
 
 ![status](https://img.shields.io/badge/status-working-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -11,7 +12,9 @@ API, so you can drive the TV from any device on your network.
 
 ## Features
 
-- Auto-discovers the TV's Coolink port via mDNS (`_coolink._tcp.local.`)
+- Auto-discovers the TV's address and Coolink port: mDNS (`_coolink._tcp.local.`)
+  first, then a sweep of the local subnet for the Coolink port
+- Works across wired/Wi-Fi segments where multicast is filtered
 - D-pad navigation, Home/Back/Menu, volume, media controls
 - On-screen keyboard with common Android keycodes
 - Voice commands
@@ -25,11 +28,13 @@ API, so you can drive the TV from any device on your network.
 ```
 Browser  <--WebSocket/HTTP-->  FastAPI (this app)  <--WebSocket (Coolink)-->  TV
                                     |
-                                    +-- mDNS discovery (zeroconf)
+                                    +-- discovery: configured IP -> mDNS -> LAN sweep
 ```
 
-1. On startup the app browses for `_coolink._tcp.local.` and decodes the
-   `bindPorts` TXT record to find the TV's Coolink WebSocket port.
+1. On startup the app looks for the TV: it verifies an explicitly configured
+   `TV_IP` (if any), browses for `_coolink._tcp.local.` and decodes the
+   `bindPorts` TXT record, then falls back to a TCP sweep of the local subnets
+   for the Coolink ports (36233 and 65432).
 2. It opens `ws://<TV_IP>:<port>/device/<DEVICE_NAME>/ws` and speaks the
    Coolink protobuf-framed JSON-RPC-ish protocol.
 3. The frontend connects to this app over `/ws` and sends key/app/voice
@@ -39,7 +44,7 @@ Browser  <--WebSocket/HTTP-->  FastAPI (this app)  <--WebSocket (Coolink)-->  TV
 
 - Python 3.10+
 - A Coolita/Skyworth TV on the same LAN
-- Network access to the TV (mDNS + WebSocket)
+- Network access to the TV (TCP; mDNS is used when available)
 
 ## Quick start
 
@@ -53,7 +58,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 cp .env.example .env
-# edit .env and set TV_IP to your TV's address
+# optional: set TV_IP to pin the address; leave it empty to auto-discover
 
 uvicorn main:app --host 0.0.0.0 --port 8100
 ```
@@ -64,7 +69,7 @@ Open http://localhost:8100 in your browser.
 
 ```bash
 cp .env.example .env
-# edit .env and set TV_IP to your TV's address
+# optional: set TV_IP to pin the address; leave it empty to auto-discover
 
 make start        # build on first run and start in the background
 make logs-follow  # optional: watch the logs
@@ -83,7 +88,7 @@ Run `make help` for the full list of shortcuts.
 
 | Variable     | Default           | Description                                  |
 |--------------|-------------------|----------------------------------------------|
-| `TV_IP`      | `192.168.100.158`| IP address of the TV on your LAN              |
+| `TV_IP`      | *(empty)*         | Optional IP hint; empty means auto-discover  |
 | `DEVICE_NAME`| `Smart_B0B1`      | Coolink device callsign advertised by the TV  |
 
 ## API
@@ -120,7 +125,10 @@ accepted.
 - The Coolink protocol is reverse-engineered; behaviour may differ between
   firmware versions.
 - No authentication is provided — keep this on a trusted LAN.
-- mDNS discovery requires the app to run on the same network segment as the TV.
+- mDNS does not always traverse the bridge between a router's wired and
+  wireless segments. When it does not, the app falls back to sweeping the
+  local subnet for the Coolink port, so a wired PC can still control a TV on
+  Wi-Fi on the same LAN.
 
 ## License
 

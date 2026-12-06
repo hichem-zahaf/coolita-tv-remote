@@ -16,7 +16,7 @@ A web-based remote control that replaces the physical TV remote. Provides full c
 The only way to control this TV from a browser — the physical remote is the only other option. Unlike generic remote apps, this is purpose-built for the Coolita/Skyworth E3A using the reverse-engineered Coolink protocol.
 
 ## Operating Context
-Used from the couch on a phone or laptop. The TV is on the same LAN (192.168.100.x). The web app runs in a Docker container on the user's PC. The TV's Coolink port is dynamic (discovered via mDNS).
+Used from the couch on a phone or laptop. The TV is on the same LAN as the PC running the app (the PC may be wired while the TV is on Wi-Fi). The web app runs in a Docker container on the user's PC. The TV's Coolink port is dynamic (discovered via mDNS, with a subnet scan fallback).
 
 ## Capabilities and Constraints
 - Key injection via Coolink `inject_keycode` (Android key codes)
